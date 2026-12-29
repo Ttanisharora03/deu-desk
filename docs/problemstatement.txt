@@ -1,0 +1,35 @@
+Problem statement
+Overview
+DueDesk is a payment follow-up assistant for invoices. The user’s own Claude reads an invoice and writes the reminders. DueDesk stores them, sends them after approval and tracks the client’s response. The app has no AI inside it.
+Objective
+Build a small, live web app connected to Claude through MCP that:
+• Creates an invoice record and three reminder drafts from a Claude chat
+• Lets a person edit and approve them
+• Sends reminders on schedule and stops when payment is reported
+Target users
+• Freelancers who invoice clients directly
+• Small agencies with no collections staff
+Scope of work
+1.  Claude connection: add, list and update invoices, and mark them paid.
+2.  Dashboard: review, edit and approve reminders; see each invoice’s status.
+3.  Client page: show the invoice and UPI link; accept a payment report or promise date.
+4.  Reminder job: send due emails daily, with a “send now” option.
+Constraints
+• No AI service or AI key in the app
+• Nothing is sent without the user’s approval
+• At most three reminders per invoice, all polite
+• Each user sees only their own invoices
+• No automatic payment verification; the user confirms money received
+• A first version built within 24 hours
+Expected deliverables
+• Live app link with a test login
+• MCP link with setup steps
+• Video of 5 minutes or less
+Success criteria
+• An invoice given to Claude appears in the app with its drafts
+• Edits made in the app are what the client receives
+• A payment report stops further reminders
+• Invoice to approved schedule takes under 3 minutes
+Summary
+DueDesk turns an awkward, forgettable task into an approved schedule that runs after the chat ends. Claude does the writing, and the app does the remembering, sending and tracking.
+This is a hypothesis until you have spoken to real freelancers.
