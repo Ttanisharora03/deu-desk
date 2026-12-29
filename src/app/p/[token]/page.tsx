@@ -62,13 +62,24 @@ export default async function ClientInvoicePage({
   const admin = createAdminClient();
 
   // Select only public-safe invoice fields; never expose internal id/user_id/client_email.
-  const { data: invoice } = await admin
+  const { data: invoice, error: invoiceError } = await admin
     .from("invoices")
     .select(
       "user_id, invoice_number, client_name, amount, currency, due_date, upi_id, notes, status, promise_date, payment_reported_at, payment_note, paid_at"
     )
     .eq("client_token", token.trim())
     .maybeSingle();
+
+  if (invoiceError) {
+    return (
+      <main className="mx-auto max-w-lg px-6 py-16">
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-900">
+          <h1 className="text-base font-semibold">Unable to load invoice</h1>
+          <p className="mt-2">{invoiceError.message}</p>
+        </div>
+      </main>
+    );
+  }
 
   if (!invoice) {
     notFound();
@@ -82,7 +93,8 @@ export default async function ClientInvoicePage({
 
   const businessName = profile?.business_name?.trim() || "DueDesk Invoice";
   const status = invoice.status as InvoiceStatus;
-  const statusMeta = INVOICE_STATUS_META[status];
+  const statusMeta =
+    INVOICE_STATUS_META[status] ?? INVOICE_STATUS_META.draft;
   const isClosed = status === "paid" || status === "payment_reported";
 
   const upiLink = buildUpiLink({

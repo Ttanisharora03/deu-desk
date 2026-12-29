@@ -1,10 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
-import { getSupabaseEnv } from "./env";
+import { getSupabaseEnv, isConfiguredValue, isSupabaseConfigured } from "./env";
 
 export function isSupabaseAdminConfigured(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.SUPABASE_SERVICE_ROLE_KEY
+  return (
+    isSupabaseConfigured() &&
+    isConfiguredValue(process.env.SUPABASE_SERVICE_ROLE_KEY)
   );
 }
 
@@ -15,13 +15,15 @@ export function isSupabaseAdminConfigured(): boolean {
  */
 export function createAdminClient() {
   const { url } = getSupabaseEnv();
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
-  if (!serviceRoleKey) {
-    throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY environment variable.");
+  if (!isConfiguredValue(serviceRoleKey)) {
+    throw new Error(
+      "Missing or placeholder SUPABASE_SERVICE_ROLE_KEY environment variable."
+    );
   }
 
-  return createClient(url, serviceRoleKey, {
+  return createClient(url, serviceRoleKey!, {
     auth: {
       autoRefreshToken: false,
       persistSession: false,

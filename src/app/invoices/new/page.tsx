@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -42,12 +41,12 @@ export default async function NewInvoicePage({
 
       <main className="mx-auto max-w-3xl px-6 py-8">
         <div className="mb-4">
-          <Link
+          <a
             href="/dashboard"
             className="text-sm font-medium text-slate-600 transition hover:text-slate-900"
           >
             ← Back to dashboard
-          </Link>
+          </a>
         </div>
 
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
@@ -259,12 +258,12 @@ export default async function NewInvoicePage({
             >
               Create invoice
             </button>
-            <Link
+            <a
               href="/dashboard"
               className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
             >
               Cancel
-            </Link>
+            </a>
           </div>
         </form>
       </main>

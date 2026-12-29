@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { signOut } from "@/app/login/actions";
 import { loadSampleData } from "@/app/invoices/actions";
+import { SubmitButton } from "@/components/submit-button";
 
 interface AppHeaderProps {
   userEmail: string;
@@ -12,31 +12,31 @@ export function AppHeader({ userEmail, showLoadSample = false }: AppHeaderProps)
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
         <div className="flex items-center gap-6">
-          <Link
+          <a
             href="/dashboard"
             className="text-lg font-semibold tracking-tight text-slate-900"
           >
             DueDesk
-          </Link>
+          </a>
           <nav className="flex items-center gap-4 text-sm font-medium text-slate-600">
-            <Link
+            <a
               href="/dashboard"
               className="transition hover:text-slate-900"
             >
               Dashboard
-            </Link>
-            <Link
+            </a>
+            <a
               href="/invoices/new"
               className="transition hover:text-slate-900"
             >
               + New invoice
-            </Link>
-            <Link
+            </a>
+            <a
               href="/settings"
               className="transition hover:text-slate-900"
             >
               Settings / MCP
-            </Link>
+            </a>
           </nav>
         </div>
 
@@ -46,21 +46,21 @@ export function AppHeader({ userEmail, showLoadSample = false }: AppHeaderProps)
           </span>
           {showLoadSample && (
             <form action={loadSampleData}>
-              <button
-                type="submit"
+              <SubmitButton
+                pendingText="Loading..."
                 className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
               >
                 Load sample data
-              </button>
+              </SubmitButton>
             </form>
           )}
           <form action={signOut}>
-            <button
-              type="submit"
+            <SubmitButton
+              pendingText="Signing out..."
               className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-sm font-medium text-white transition hover:bg-slate-800"
             >
               Sign out
-            </button>
+            </SubmitButton>
           </form>
         </div>
       </div>

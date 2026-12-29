@@ -8,6 +8,15 @@ import { getSampleInvoices } from "@/lib/sample-data";
 import { generateClientToken } from "@/lib/client-token";
 import { isSupabaseAdminConfigured } from "@/lib/supabase/admin";
 import { sendReminderById } from "@/lib/reminders/send";
+import type { InvoiceStatus } from "@/types/database";
+
+const VALID_INVOICE_STATUSES: InvoiceStatus[] = [
+  "draft",
+  "scheduled",
+  "promised",
+  "payment_reported",
+  "paid",
+];
 
 async function requireUser() {
   if (!isSupabaseConfigured()) {
@@ -40,7 +49,7 @@ export async function loadSampleData() {
 
   const { data: existingRows, error: fetchError } = await supabase
     .from("invoices")
-    .select("invoice_number")
+    .select("id, invoice_number, reminders(id)")
     .eq("user_id", user.id)
     .in(
       "invoice_number",
@@ -55,14 +64,48 @@ export async function loadSampleData() {
     );
   }
 
-  const existingNumbers = new Set(
-    (existingRows ?? []).map((row) => row.invoice_number as string)
+  const existingByNumber = new Map(
+    (existingRows ?? []).map((row) => [
+      row.invoice_number as string,
+      {
+        id: row.id as string,
+        reminderCount: Array.isArray(row.reminders) ? row.reminders.length : 0,
+      },
+    ])
   );
 
   let insertedCount = 0;
+  let repairedCount = 0;
 
   for (const sample of samples) {
-    if (existingNumbers.has(sample.invoice_number)) continue;
+    const existing = existingByNumber.get(sample.invoice_number);
+
+    const reminderPayloadFor = (invoiceId: string) =>
+      sample.reminders.map((r) => ({
+        invoice_id: invoiceId,
+        user_id: user.id,
+        sequence_number: r.sequence_number,
+        subject: r.subject,
+        body: r.body,
+        scheduled_for: r.scheduled_for,
+        status: r.status,
+        approved_at: r.approved_at ?? null,
+        sent_at: r.sent_at ?? null,
+      }));
+
+    if (existing) {
+      // Repair any previously partial sample invoice that has 0 reminders
+      if (existing.reminderCount === 0 && sample.reminders.length > 0) {
+        const { error: repairErr } = await supabase
+          .from("reminders")
+          .insert(reminderPayloadFor(existing.id));
+        if (repairErr) {
+          redirectWithNotice("/dashboard", "error", repairErr.message);
+        }
+        repairedCount += 1;
+      }
+      continue;
+    }
 
     const { data: invoice, error: insertError } = await supabase
       .from("invoices")
@@ -92,23 +135,17 @@ export async function loadSampleData() {
       );
     }
 
-    const reminderPayload = sample.reminders.map((r) => ({
-      invoice_id: invoice.id,
-      user_id: user.id,
-      sequence_number: r.sequence_number,
-      subject: r.subject,
-      body: r.body,
-      scheduled_for: r.scheduled_for,
-      status: r.status,
-      approved_at: r.approved_at ?? null,
-      sent_at: r.sent_at ?? null,
-    }));
-
     const { error: remError } = await supabase
       .from("reminders")
-      .insert(reminderPayload);
+      .insert(reminderPayloadFor(invoice.id));
 
     if (remError) {
+      // Avoid leaving an orphaned sample invoice with missing reminders
+      await supabase
+        .from("invoices")
+        .delete()
+        .eq("id", invoice.id)
+        .eq("user_id", user.id);
       redirectWithNotice("/dashboard", "error", remError.message);
     }
 
@@ -117,11 +154,19 @@ export async function loadSampleData() {
 
   revalidatePath("/dashboard");
 
-  if (insertedCount === 0) {
+  if (insertedCount === 0 && repairedCount === 0) {
     redirectWithNotice(
       "/dashboard",
       "notice",
       "All 4 sample invoices are already loaded for this account."
+    );
+  }
+
+  if (insertedCount === 0 && repairedCount > 0) {
+    redirectWithNotice(
+      "/dashboard",
+      "notice",
+      `Restored missing reminders for ${repairedCount} sample ${repairedCount === 1 ? "invoice" : "invoices"}.`
     );
   }
 
@@ -342,6 +387,98 @@ export async function markInvoicePaid(invoiceId: string) {
     `/invoices/${invoiceId}`,
     "notice",
     "Invoice marked paid. All unsent reminders were cancelled."
+  );
+}
+
+export async function confirmPaymentFromDashboard(invoiceId: string) {
+  const { supabase, user } = await requireUser();
+  const nowIso = new Date().toISOString();
+
+  const { error: invError } = await supabase
+    .from("invoices")
+    .update({ status: "paid", paid_at: nowIso })
+    .eq("id", invoiceId)
+    .eq("user_id", user.id);
+
+  if (invError) {
+    redirectWithNotice("/dashboard", "error", invError.message);
+  }
+
+  const { error: remError } = await supabase
+    .from("reminders")
+    .update({ status: "cancelled" })
+    .eq("invoice_id", invoiceId)
+    .eq("user_id", user.id)
+    .in("status", ["draft", "approved"]);
+
+  if (remError) {
+    redirectWithNotice("/dashboard", "error", remError.message);
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath(`/invoices/${invoiceId}`);
+  redirectWithNotice(
+    "/dashboard",
+    "notice",
+    "Payment confirmed! Invoice marked paid and all unsent reminders cancelled."
+  );
+}
+
+export async function updateInvoiceStatus(
+  invoiceId: string,
+  formData: FormData
+) {
+  const { supabase, user } = await requireUser();
+  const nextStatus = String(formData.get("status") ?? "").trim() as InvoiceStatus;
+  const returnTo = String(formData.get("return_to") ?? "/dashboard");
+  const safeReturnTo =
+    returnTo.startsWith("/") && !returnTo.startsWith("//")
+      ? returnTo
+      : "/dashboard";
+
+  if (!VALID_INVOICE_STATUSES.includes(nextStatus)) {
+    redirectWithNotice(safeReturnTo, "error", "Invalid invoice status.");
+  }
+
+  const nowIso = new Date().toISOString();
+  const patch: Record<string, unknown> = { status: nextStatus };
+
+  if (nextStatus === "paid") {
+    patch.paid_at = nowIso;
+  } else if (nextStatus === "payment_reported") {
+    patch.payment_reported_at = nowIso;
+  } else {
+    patch.paid_at = null;
+  }
+
+  const { error: invError } = await supabase
+    .from("invoices")
+    .update(patch)
+    .eq("id", invoiceId)
+    .eq("user_id", user.id);
+
+  if (invError) {
+    redirectWithNotice(safeReturnTo, "error", invError.message);
+  }
+
+  // Stop rules: paid or payment_reported immediately cancel unsent reminders
+  if (nextStatus === "paid" || nextStatus === "payment_reported") {
+    await supabase
+      .from("reminders")
+      .update({ status: "cancelled" })
+      .eq("invoice_id", invoiceId)
+      .eq("user_id", user.id)
+      .in("status", ["draft", "approved"]);
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath(`/invoices/${invoiceId}`);
+  redirectWithNotice(
+    safeReturnTo,
+    "notice",
+    nextStatus === "paid" || nextStatus === "payment_reported"
+      ? `Status updated to ${nextStatus.replace("_", " ")} and unsent reminders stopped.`
+      : `Status updated to ${nextStatus.replace("_", " ")}.`
   );
 }
 

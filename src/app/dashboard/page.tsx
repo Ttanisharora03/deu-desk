@@ -1,9 +1,13 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { AppHeader } from "@/components/app-header";
-import { loadSampleData } from "@/app/invoices/actions";
+import { SubmitButton } from "@/components/submit-button";
+import {
+  confirmPaymentFromDashboard,
+  loadSampleData,
+  updateInvoiceStatus,
+} from "@/app/invoices/actions";
 import {
   formatDate,
   formatMoney,
@@ -44,6 +48,14 @@ const FILTERS: { key: FilterKey; label: string }[] = [
   { key: "paid", label: "Paid" },
 ];
 
+const STATUS_OPTIONS: { value: InvoiceStatus; label: string }[] = [
+  { value: "draft", label: "Draft" },
+  { value: "scheduled", label: "Scheduled" },
+  { value: "promised", label: "Promise date" },
+  { value: "payment_reported", label: "Payment reported" },
+  { value: "paid", label: "Paid" },
+];
+
 interface DashboardPageProps {
   searchParams: Promise<{
     filter?: string;
@@ -74,6 +86,8 @@ export default async function DashboardPage({
   const activeFilter: FilterKey = FILTERS.some((f) => f.key === params.filter)
     ? (params.filter as FilterKey)
     : "all";
+  const currentDashboardPath =
+    activeFilter === "all" ? "/dashboard" : `/dashboard?filter=${activeFilter}`;
 
   if (!isSupabaseConfigured()) {
     return (
@@ -81,8 +95,10 @@ export default async function DashboardPage({
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-amber-950">
           <h1 className="text-lg font-semibold">Supabase Setup Required</h1>
           <p className="mt-2 text-sm leading-relaxed">
-            Copy <code>.env.example</code> to <code>.env.local</code>, add your
-            Supabase credentials, and run{" "}
+            Set real values for <code>NEXT_PUBLIC_SUPABASE_URL</code>,{" "}
+            <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, and{" "}
+            <code>SUPABASE_SERVICE_ROLE_KEY</code> in <code>.env</code> (or{" "}
+            <code>.env.local</code>), and run{" "}
             <code>supabase/migrations/0001_initial_schema.sql</code> in the
             Supabase SQL Editor.
           </p>
@@ -176,12 +192,12 @@ export default async function DashboardPage({
               anything is scheduled.
             </p>
           </div>
-          <Link
+          <a
             href="/invoices/new"
             className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
           >
             + New invoice
-          </Link>
+          </a>
         </div>
 
         {/* Summary cards */}
@@ -239,7 +255,7 @@ export default async function DashboardPage({
             const href =
               f.key === "all" ? "/dashboard" : `/dashboard?filter=${f.key}`;
             return (
-              <Link
+              <a
                 key={f.key}
                 href={href}
                 className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
@@ -258,7 +274,7 @@ export default async function DashboardPage({
                 >
                   {counts[f.key]}
                 </span>
-              </Link>
+              </a>
             );
           })}
         </div>
@@ -275,34 +291,31 @@ export default async function DashboardPage({
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
               <form action={loadSampleData}>
-                <button
-                  type="submit"
+                <SubmitButton
+                  pendingText="Loading..."
                   className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
                 >
                   Load 4 sample invoices
-                </button>
+                </SubmitButton>
               </form>
-              <Link
+              <a
                 href="/invoices/new"
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
               >
                 Create manually
-              </Link>
+              </a>
             </div>
           </div>
         ) : filteredInvoices.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-600">
             No invoices match this filter.{" "}
-            <Link
-              href="/dashboard"
-              className="font-medium text-slate-900 underline"
-            >
+            <a href="/dashboard" className="font-medium text-slate-900 underline">
               View all invoices
-            </Link>
+            </a>
           </div>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
-            <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[880px] border-collapse text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-5 py-3">Invoice</th>
@@ -311,12 +324,13 @@ export default async function DashboardPage({
                   <th className="px-5 py-3">Due date</th>
                   <th className="px-5 py-3">Reminders (max 3)</th>
                   <th className="px-5 py-3">Status</th>
-                  <th className="px-5 py-3 text-right">Action</th>
+                  <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {filteredInvoices.map((inv) => {
-                  const statusMeta = INVOICE_STATUS_META[inv.status];
+                  const statusMeta =
+                    INVOICE_STATUS_META[inv.status] ?? INVOICE_STATUS_META.draft;
                   const nextApproved = inv.reminders
                     .filter((r) => r.status === "approved")
                     .sort((a, b) =>
@@ -326,15 +340,24 @@ export default async function DashboardPage({
                     (r) => r.status === "draft"
                   ).length;
 
+                  const updateStatusAction = updateInvoiceStatus.bind(
+                    null,
+                    inv.id
+                  );
+                  const confirmPaidAction = confirmPaymentFromDashboard.bind(
+                    null,
+                    inv.id
+                  );
+
                   return (
                     <tr key={inv.id} className="hover:bg-slate-50/70">
                       <td className="px-5 py-4">
-                        <Link
+                        <a
                           href={`/invoices/${inv.id}`}
                           className="font-semibold text-slate-900 hover:underline"
                         >
                           {inv.invoice_number}
-                        </Link>
+                        </a>
                       </td>
                       <td className="px-5 py-4">
                         <div className="font-medium text-slate-900">
@@ -367,7 +390,9 @@ export default async function DashboardPage({
                                 </span>
                               );
                             }
-                            const rMeta = REMINDER_STATUS_META[r.status];
+                            const rMeta =
+                              REMINDER_STATUS_META[r.status] ??
+                              REMINDER_STATUS_META.draft;
                             return (
                               <span
                                 key={slot}
@@ -397,6 +422,35 @@ export default async function DashboardPage({
                         >
                           {statusMeta.label}
                         </span>
+                        <form
+                          action={updateStatusAction}
+                          className="mt-1.5 flex items-center gap-1.5"
+                        >
+                          <input
+                            type="hidden"
+                            name="return_to"
+                            value={currentDashboardPath}
+                          />
+                          <select
+                            key={`${inv.id}-${inv.status}`}
+                            name="status"
+                            aria-label={`Change status for ${inv.invoice_number}`}
+                            defaultValue={inv.status}
+                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] text-slate-700 outline-none focus:border-slate-900"
+                          >
+                            {STATUS_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                          <SubmitButton
+                            pendingText="..."
+                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100"
+                          >
+                            Save
+                          </SubmitButton>
+                        </form>
                         {inv.status === "promised" && inv.promise_date && (
                           <div className="mt-1 text-xs text-purple-700">
                             Promised: {formatDate(inv.promise_date)}
@@ -409,16 +463,28 @@ export default async function DashboardPage({
                         )}
                       </td>
                       <td className="px-5 py-4 text-right">
-                        <Link
-                          href={`/invoices/${inv.id}`}
-                          className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-                        >
-                          {inv.status === "payment_reported"
-                            ? "Confirm paid →"
-                            : draftCount > 0 && inv.status !== "paid"
+                        <div className="flex flex-col items-end gap-1.5">
+                          {inv.status === "payment_reported" && (
+                            <form action={confirmPaidAction}>
+                              <SubmitButton
+                                pendingText="Confirming..."
+                                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-700"
+                              >
+                                Confirm paid
+                              </SubmitButton>
+                            </form>
+                          )}
+                          <a
+                            href={`/invoices/${inv.id}`}
+                            className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                          >
+                            {draftCount > 0 &&
+                            inv.status !== "paid" &&
+                            inv.status !== "payment_reported"
                               ? "Review & approve →"
-                              : "Edit →"}
-                        </Link>
+                              : "Review / edit →"}
+                          </a>
+                        </div>
                       </td>
                     </tr>
                   );

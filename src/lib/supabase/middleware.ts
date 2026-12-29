@@ -11,6 +11,15 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
+  // Skip remote auth roundtrips on background router prefetch requests to avoid
+  // duplicate Auth calls and parallel cookie-refresh races.
+  const isPrefetch =
+    request.headers.get("next-router-prefetch") === "1" ||
+    request.headers.get("purpose") === "prefetch";
+  if (isPrefetch) {
+    return supabaseResponse;
+  }
+
   const { url, anonKey } = getSupabaseEnv();
 
   const supabase = createServerClient(url, anonKey, {

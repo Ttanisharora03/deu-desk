@@ -144,14 +144,20 @@ export function McpTokensPanel({ endpointUrl, tokens }: McpTokensPanelProps) {
                     <td className="px-4 py-3 font-medium text-slate-900">
                       {t.label}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
+                    <td
+                      suppressHydrationWarning
+                      className="px-4 py-3 text-xs text-slate-600"
+                    >
                       {new Date(t.created_at).toLocaleDateString("en-IN", {
                         day: "numeric",
                         month: "short",
                         year: "numeric",
                       })}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
+                    <td
+                      suppressHydrationWarning
+                      className="px-4 py-3 text-xs text-slate-600"
+                    >
                       {t.last_used_at
                         ? new Date(t.last_used_at).toLocaleString("en-IN")
                         : "Never"}

@@ -6,12 +6,14 @@ import { AppHeader } from "@/components/app-header";
 import { ReminderCard } from "@/components/reminder-card";
 import { DeleteInvoiceButton } from "@/components/delete-invoice-button";
 import { CopyButton } from "@/components/copy-button";
+import { SubmitButton } from "@/components/submit-button";
 import {
   addReminderDraft,
   approveAllDrafts,
   markInvoicePaid,
   regenerateClientLink,
   updateInvoice,
+  updateInvoiceStatus,
 } from "@/app/invoices/actions";
 import {
   buildUpiLink,
@@ -49,12 +51,32 @@ export default async function InvoiceDetailPage({
     redirect("/login");
   }
 
-  const { data: invoiceData } = await supabase
+  const { data: invoiceData, error: invoiceError } = await supabase
     .from("invoices")
     .select("*")
     .eq("id", id)
     .eq("user_id", user.id)
-    .single();
+    .maybeSingle();
+
+  if (invoiceError && invoiceError.code !== "22P02") {
+    return (
+      <div className="min-h-screen bg-slate-50">
+        <AppHeader userEmail={user.email ?? ""} />
+        <main className="mx-auto max-w-3xl px-6 py-12">
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-900">
+            <h1 className="text-base font-semibold">Could not load invoice</h1>
+            <p className="mt-2">{invoiceError.message}</p>
+            <Link
+              href="/dashboard"
+              className="mt-4 inline-block font-medium underline"
+            >
+              ← Back to dashboard
+            </Link>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   if (!invoiceData) {
     notFound();
@@ -62,7 +84,7 @@ export default async function InvoiceDetailPage({
 
   const invoice = invoiceData as Invoice;
 
-  const { data: reminderData } = await supabase
+  const { data: reminderData, error: reminderError } = await supabase
     .from("reminders")
     .select("*")
     .eq("invoice_id", invoice.id)
@@ -76,7 +98,7 @@ export default async function InvoiceDetailPage({
     .eq("id", user.id)
     .maybeSingle();
 
-  const { data: clientEvents } = await supabase
+  const { data: clientEvents, error: eventsError } = await supabase
     .from("client_events")
     .select("id, event_type, payload, created_at")
     .eq("invoice_id", invoice.id)
@@ -87,7 +109,8 @@ export default async function InvoiceDetailPage({
   ).replace(/\/$/, "");
   const clientPageUrl = `${appBaseUrl}/p/${invoice.client_token}`;
 
-  const statusMeta = INVOICE_STATUS_META[invoice.status];
+  const statusMeta =
+    INVOICE_STATUS_META[invoice.status] ?? INVOICE_STATUS_META.draft;
   const isStopped =
     invoice.status === "paid" || invoice.status === "payment_reported";
   const draftCount = reminders.filter((r) => r.status === "draft").length;
@@ -107,6 +130,7 @@ export default async function InvoiceDetailPage({
   const updateAction = updateInvoice.bind(null, invoice.id);
   const approveAllAction = approveAllDrafts.bind(null, invoice.id);
   const markPaidAction = markInvoicePaid.bind(null, invoice.id);
+  const updateStatusAction = updateInvoiceStatus.bind(null, invoice.id);
   const addReminderAction = addReminderDraft.bind(null, invoice.id);
   const regenerateLinkAction = regenerateClientLink.bind(null, invoice.id);
 
@@ -116,12 +140,12 @@ export default async function InvoiceDetailPage({
 
       <main className="mx-auto max-w-5xl px-6 py-8">
         <div className="mb-4">
-          <Link
+          <a
             href="/dashboard"
             className="text-sm font-medium text-slate-600 transition hover:text-slate-900"
           >
             ← Back to dashboard
-          </Link>
+          </a>
         </div>
 
         {query.notice && (
@@ -132,6 +156,16 @@ export default async function InvoiceDetailPage({
         {query.error && (
           <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             {query.error}
+          </div>
+        )}
+        {reminderError && (
+          <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            Failed to load reminders: {reminderError.message}
+          </div>
+        )}
+        {eventsError && (
+          <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Could not load client activity log: {eventsError.message}
           </div>
         )}
 
@@ -158,21 +192,47 @@ export default async function InvoiceDetailPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <form action={updateStatusAction} className="flex items-center gap-1.5">
+              <input
+                type="hidden"
+                name="return_to"
+                value={`/invoices/${invoice.id}`}
+              />
+              <select
+                key={`${invoice.id}-${invoice.status}`}
+                name="status"
+                aria-label="Invoice status"
+                defaultValue={invoice.status}
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-700 outline-none focus:border-slate-900"
+              >
+                <option value="draft">Draft</option>
+                <option value="scheduled">Scheduled</option>
+                <option value="promised">Promise date</option>
+                <option value="payment_reported">Payment reported</option>
+                <option value="paid">Paid</option>
+              </select>
+              <SubmitButton
+                pendingText="Saving..."
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+              >
+                Set status
+              </SubmitButton>
+            </form>
             {draftCount > 0 && !isStopped && (
               <form action={approveAllAction}>
-                <button
-                  type="submit"
+                <SubmitButton
+                  pendingText="Approving..."
                   className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
                 >
                   Approve all {draftCount}{" "}
                   {draftCount === 1 ? "draft" : "drafts"}
-                </button>
+                </SubmitButton>
               </form>
             )}
             {invoice.status !== "paid" && (
               <form action={markPaidAction}>
-                <button
-                  type="submit"
+                <SubmitButton
+                  pendingText="Confirming..."
                   className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
                     invoice.status === "payment_reported"
                       ? "bg-emerald-600 text-white hover:bg-emerald-700"
@@ -180,7 +240,7 @@ export default async function InvoiceDetailPage({
                   }`}
                 >
                   Confirm payment & mark paid
-                </button>
+                </SubmitButton>
               </form>
             )}
           </div>

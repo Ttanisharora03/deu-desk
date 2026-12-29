@@ -20,6 +20,13 @@ const eslintConfig = [
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
+  {
+    rules: {
+      // Intentional native <a> navigation keeps auth-protected SSR pages free of
+      // Next.js prefetch storms and resilient on Vercel.
+      "@next/next/no-html-link-for-pages": "off",
+    },
+  },
 ];
 
 export default eslintConfig;
