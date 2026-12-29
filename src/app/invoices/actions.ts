@@ -353,7 +353,6 @@ export async function deleteInvoice(invoiceId: string) {
     redirectWithNotice(`/invoices/${invoiceId}`, "error", error.message);
   }
 
-  revalidatePath("/dashboard");
   redirectWithNotice("/dashboard", "notice", "Invoice deleted.");
 }
 
@@ -508,25 +507,26 @@ export async function saveReminder(
     );
   }
 
-  // Fetch invoice & current reminder status to protect invariants
-  const { data: invoice } = await supabase
-    .from("invoices")
-    .select("id, status")
-    .eq("id", invoiceId)
-    .eq("user_id", user.id)
-    .single();
+  // Fetch invoice & current reminder in parallel to avoid extra sequential roundtrip
+  const [{ data: invoice }, { data: reminder }] = await Promise.all([
+    supabase
+      .from("invoices")
+      .select("id, status")
+      .eq("id", invoiceId)
+      .eq("user_id", user.id)
+      .single(),
+    supabase
+      .from("reminders")
+      .select("id, status")
+      .eq("id", reminderId)
+      .eq("invoice_id", invoiceId)
+      .eq("user_id", user.id)
+      .single(),
+  ]);
 
   if (!invoice) {
     redirectWithNotice("/dashboard", "error", "Invoice not found.");
   }
-
-  const { data: reminder } = await supabase
-    .from("reminders")
-    .select("id, status")
-    .eq("id", reminderId)
-    .eq("invoice_id", invoiceId)
-    .eq("user_id", user.id)
-    .single();
 
   if (!reminder) {
     redirectWithNotice(`/invoices/${invoiceId}`, "error", "Reminder not found.");
@@ -587,8 +587,6 @@ export async function saveReminder(
       .eq("user_id", user.id);
   }
 
-  revalidatePath("/dashboard");
-  revalidatePath(`/invoices/${invoiceId}`);
   redirectWithNotice(
     `/invoices/${invoiceId}`,
     "notice",

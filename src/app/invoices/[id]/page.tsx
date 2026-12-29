@@ -86,25 +86,30 @@ export default async function InvoiceDetailPage({
 
   const invoice = invoiceData as Invoice;
 
-  const { data: reminderData, error: reminderError } = await supabase
-    .from("reminders")
-    .select("*")
-    .eq("invoice_id", invoice.id)
-    .eq("user_id", user.id)
-    .order("sequence_number", { ascending: true });
+  const [
+    { data: reminderData, error: reminderError },
+    { data: profile },
+    { data: clientEvents, error: eventsError },
+  ] = await Promise.all([
+    supabase
+      .from("reminders")
+      .select("*")
+      .eq("invoice_id", invoice.id)
+      .eq("user_id", user.id)
+      .order("sequence_number", { ascending: true }),
+    supabase
+      .from("profiles")
+      .select("business_name")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("client_events")
+      .select("id, event_type, payload, created_at")
+      .eq("invoice_id", invoice.id)
+      .order("created_at", { ascending: false }),
+  ]);
 
   const reminders = (reminderData ?? []) as Reminder[];
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("business_name")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  const { data: clientEvents, error: eventsError } = await supabase
-    .from("client_events")
-    .select("id, event_type, payload, created_at")
-    .eq("invoice_id", invoice.id)
-    .order("created_at", { ascending: false });
 
   const appBaseUrl = resolveAppBaseUrl(await headers());
   const clientPageUrl = `${appBaseUrl}/p/${invoice.client_token}`;

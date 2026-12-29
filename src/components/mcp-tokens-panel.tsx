@@ -29,6 +29,14 @@ export function McpTokensPanel({ endpointUrl, tokens }: McpTokensPanelProps) {
   );
   const [copiedKey, setCopiedKey] = useState(false);
   const [copiedConfig, setCopiedConfig] = useState(false);
+  const [dismissedTokenId, setDismissedTokenId] = useState<string | null>(null);
+
+  const showCreatedBanner = Boolean(
+    state.createdToken &&
+      state.createdTokenId &&
+      dismissedTokenId !== state.createdTokenId &&
+      tokens.some((t) => t.id === state.createdTokenId)
+  );
 
   const claudeConfig = JSON.stringify(
     {
@@ -40,7 +48,7 @@ export function McpTokensPanel({ endpointUrl, tokens }: McpTokensPanelProps) {
             "mcp-remote",
             endpointUrl,
             "--header",
-            `Authorization: Bearer ${state.createdToken ?? "YOUR_SECRET_KEY"}`,
+            `Authorization: Bearer ${showCreatedBanner ? state.createdToken : "YOUR_SECRET_KEY"}`,
           ],
         },
       },
@@ -95,15 +103,26 @@ export function McpTokensPanel({ endpointUrl, tokens }: McpTokensPanelProps) {
       )}
 
       {/* One-time reveal */}
-      {state.createdToken && (
+      {showCreatedBanner && state.createdToken && (
         <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-950">
-          <div className="font-semibold">
-            Save your secret key now ({state.createdLabel})
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="font-semibold">
+                Save your secret key now ({state.createdLabel})
+              </div>
+              <p className="mt-1 text-xs text-emerald-900">
+                DueDesk stores only a SHA-256 hash — this key will not be shown
+                again.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDismissedTokenId(state.createdTokenId ?? null)}
+              className="text-xs font-medium text-emerald-800 hover:underline"
+            >
+              Dismiss
+            </button>
           </div>
-          <p className="mt-1 text-xs text-emerald-900">
-            DueDesk stores only a SHA-256 hash — this key will not be shown
-            again.
-          </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <code className="flex-1 overflow-x-auto rounded-lg border border-emerald-200 bg-white px-3 py-2 font-mono text-xs text-slate-900">
               {state.createdToken}

@@ -1,6 +1,7 @@
 "use client";
 
 import { deleteInvoice } from "@/app/invoices/actions";
+import { SubmitButton } from "@/components/submit-button";
 
 interface DeleteInvoiceButtonProps {
   invoiceId: string;
@@ -26,12 +27,12 @@ export function DeleteInvoiceButton({
         }
       }}
     >
-      <button
-        type="submit"
+      <SubmitButton
+        pendingText="Deleting..."
         className="rounded-lg border border-red-200 bg-white px-3.5 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50"
       >
         Delete invoice
-      </button>
+      </SubmitButton>
     </form>
   );
 }

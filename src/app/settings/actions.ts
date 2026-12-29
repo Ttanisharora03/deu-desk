@@ -9,6 +9,7 @@ import { generateMcpSecret } from "@/lib/mcp/auth";
 export interface CreateTokenState {
   error?: string;
   createdToken?: string;
+  createdTokenId?: string;
   createdLabel?: string;
 }
 
@@ -71,19 +72,24 @@ export async function createMcpToken(
     String(formData.get("label") ?? "").trim().slice(0, 60) || "Claude Desktop";
   const { plaintext, hash } = generateMcpSecret();
 
-  const { error } = await supabase.from("mcp_tokens").insert({
-    user_id: user.id,
-    token_hash: hash,
-    label,
-  });
+  const { data: inserted, error } = await supabase
+    .from("mcp_tokens")
+    .insert({
+      user_id: user.id,
+      token_hash: hash,
+      label,
+    })
+    .select("id")
+    .single();
 
-  if (error) {
-    return { error: error.message };
+  if (error || !inserted) {
+    return { error: error?.message ?? "Failed to create secret key." };
   }
 
   revalidatePath("/settings");
   return {
     createdToken: plaintext,
+    createdTokenId: inserted.id as string,
     createdLabel: label,
   };
 }
