@@ -8,6 +8,7 @@ import {
   isResendConfigured,
   sendReminderById,
 } from "@/lib/reminders/send";
+import { resolveAppBaseUrl } from "@/lib/app-url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -76,8 +77,10 @@ async function runDailyReminderJob(request: Request): Promise<Response> {
     reason?: string;
   }[] = [];
 
+  const baseUrl = resolveAppBaseUrl(request.headers);
+
   for (const row of dueReminders ?? []) {
-    const res = await sendReminderById(row.id as string);
+    const res = await sendReminderById(row.id as string, { baseUrl });
     if (res.ok) {
       sent += 1;
       results.push({ reminderId: row.id as string, outcome: "sent" });

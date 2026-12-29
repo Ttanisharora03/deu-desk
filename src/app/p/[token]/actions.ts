@@ -99,8 +99,11 @@ export async function submitPromiseDate(token: string, formData: FormData) {
     redirectBack(token, "error", "Please pick a valid payment date.");
   }
 
-  const todayISO = new Date().toISOString().slice(0, 10);
-  if (promiseDate < todayISO) {
+  // Allow a 1-day UTC buffer so clients in timezones behind UTC can select their local "today".
+  const yesterdayUtcISO = new Date(Date.now() - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  if (promiseDate < yesterdayUtcISO) {
     redirectBack(token, "error", "Please choose today or a future date.");
   }
 

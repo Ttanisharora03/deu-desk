@@ -1,8 +1,11 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { isSupabaseAdminConfigured } from "@/lib/supabase/admin";
+import { resolveAppBaseUrl } from "@/lib/app-url";
 import { AppHeader } from "@/components/app-header";
+import { SubmitButton } from "@/components/submit-button";
 import {
   McpTokensPanel,
   type McpTokenRow,
@@ -45,9 +48,7 @@ export default async function SettingsPage({
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
 
-  const appUrl = (
-    process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
-  ).replace(/\/$/, "");
+  const appUrl = resolveAppBaseUrl(await headers());
   const endpointUrl = `${appUrl}/api/mcp`;
   const adminConfigured = isSupabaseAdminConfigured();
 
@@ -137,12 +138,12 @@ export default async function SettingsPage({
                 />
               </div>
             </div>
-            <button
-              type="submit"
+            <SubmitButton
+              pendingText="Saving..."
               className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
             >
               Save defaults
-            </button>
+            </SubmitButton>
           </form>
         </section>
 

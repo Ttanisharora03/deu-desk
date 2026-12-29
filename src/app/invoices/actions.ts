@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -8,6 +9,7 @@ import { getSampleInvoices } from "@/lib/sample-data";
 import { generateClientToken } from "@/lib/client-token";
 import { isSupabaseAdminConfigured } from "@/lib/supabase/admin";
 import { sendReminderById } from "@/lib/reminders/send";
+import { resolveAppBaseUrl } from "@/lib/app-url";
 import type { InvoiceStatus } from "@/types/database";
 
 const VALID_INVOICE_STATUSES: InvoiceStatus[] = [
@@ -446,9 +448,11 @@ export async function updateInvoiceStatus(
   if (nextStatus === "paid") {
     patch.paid_at = nowIso;
   } else if (nextStatus === "payment_reported") {
+    patch.paid_at = null;
     patch.payment_reported_at = nowIso;
   } else {
     patch.paid_at = null;
+    patch.payment_reported_at = null;
   }
 
   const { error: invError } = await supabase
@@ -842,6 +846,7 @@ export async function sendReminderNow(invoiceId: string, reminderId: string) {
 
   const result = await sendReminderById(reminderId, {
     expectedUserId: user.id,
+    baseUrl: resolveAppBaseUrl(await headers()),
   });
 
   revalidatePath("/dashboard");

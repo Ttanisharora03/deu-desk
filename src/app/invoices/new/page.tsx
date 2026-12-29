@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { AppHeader } from "@/components/app-header";
+import { SubmitButton } from "@/components/submit-button";
 import { createInvoice } from "@/app/invoices/actions";
 import { daysFromTodayISO } from "@/lib/format";
 
@@ -252,12 +253,12 @@ export default async function NewInvoicePage({
           </section>
 
           <div className="flex items-center gap-3">
-            <button
-              type="submit"
+            <SubmitButton
+              pendingText="Creating..."
               className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
             >
               Create invoice
-            </button>
+            </SubmitButton>
             <a
               href="/dashboard"
               className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"

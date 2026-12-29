@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { SubmitButton } from "@/components/submit-button";
 import {
   createMcpToken,
   revokeMcpToken,
@@ -164,12 +165,12 @@ export function McpTokensPanel({ endpointUrl, tokens }: McpTokensPanelProps) {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <form action={revokeMcpToken.bind(null, t.id)}>
-                        <button
-                          type="submit"
+                        <SubmitButton
+                          pendingText="Revoking..."
                           className="text-xs font-medium text-red-700 hover:underline"
                         >
                           Revoke
-                        </button>
+                        </SubmitButton>
                       </form>
                     </td>
                   </tr>

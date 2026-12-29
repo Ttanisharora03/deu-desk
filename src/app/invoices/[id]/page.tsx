@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { resolveAppBaseUrl } from "@/lib/app-url";
 import { AppHeader } from "@/components/app-header";
 import { ReminderCard } from "@/components/reminder-card";
 import { DeleteInvoiceButton } from "@/components/delete-invoice-button";
@@ -104,9 +106,7 @@ export default async function InvoiceDetailPage({
     .eq("invoice_id", invoice.id)
     .order("created_at", { ascending: false });
 
-  const appBaseUrl = (
-    process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
-  ).replace(/\/$/, "");
+  const appBaseUrl = resolveAppBaseUrl(await headers());
   const clientPageUrl = `${appBaseUrl}/p/${invoice.client_token}`;
 
   const statusMeta =

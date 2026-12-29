@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { resolveAppBaseUrl } from "@/lib/app-url";
 
 function sanitizeNextPath(raw: FormDataEntryValue | null): string {
   if (typeof raw !== "string") return "/dashboard";
@@ -49,7 +51,7 @@ export async function signUp(formData: FormData) {
     );
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const appUrl = resolveAppBaseUrl(await headers());
   const supabase = await createClient();
 
   const { data, error } = await supabase.auth.signUp({

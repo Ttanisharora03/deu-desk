@@ -3,6 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { isSupabaseAdminConfigured } from "@/lib/supabase/admin";
 import { authenticateMcpRequest } from "@/lib/mcp/auth";
 import { createDueDeskMcpServer } from "@/lib/mcp/tools";
+import { resolveAppBaseUrl } from "@/lib/app-url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +41,10 @@ async function handleMcpRequest(request: Request): Promise<Response> {
     enableJsonResponse: true,
   });
 
-  const server = createDueDeskMcpServer(auth.userId);
+  const server = createDueDeskMcpServer(
+    auth.userId,
+    resolveAppBaseUrl(request.headers)
+  );
 
   try {
     await server.connect(transport);

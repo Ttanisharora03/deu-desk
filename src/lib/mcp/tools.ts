@@ -2,6 +2,7 @@ import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildUpiLink, daysFromTodayISO } from "@/lib/format";
+import { resolveAppBaseUrl } from "@/lib/app-url";
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -34,13 +35,6 @@ const invoiceStatusEnum = z.enum([
   "paid",
 ]);
 
-function getAppBaseUrl(): string {
-  return (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(
-    /\/$/,
-    ""
-  );
-}
-
 function jsonToolResult(data: unknown, isError = false) {
   return {
     content: [
@@ -57,7 +51,11 @@ function jsonToolResult(data: unknown, isError = false) {
  * Creates a fresh stateless McpServer scoped exclusively to one authenticated userId.
  * Zero AI calls happen here — Claude writes the polite reminder drafts and calls these tools.
  */
-export function createDueDeskMcpServer(userId: string): McpServer {
+export function createDueDeskMcpServer(
+  userId: string,
+  baseUrlOverride?: string
+): McpServer {
+  const baseUrl = baseUrlOverride || resolveAppBaseUrl();
   const server = new McpServer({
     name: "duedesk",
     version: "0.1.0",
@@ -104,7 +102,6 @@ export function createDueDeskMcpServer(userId: string): McpServer {
     },
     async (args) => {
       const admin = createAdminClient();
-      const baseUrl = getAppBaseUrl();
 
       // Fall back to user's saved default UPI ID & business name
       const { data: profile } = await admin
@@ -252,7 +249,6 @@ export function createDueDeskMcpServer(userId: string): McpServer {
     },
     async (args) => {
       const admin = createAdminClient();
-      const baseUrl = getAppBaseUrl();
 
       let query = admin
         .from("invoices")
@@ -336,7 +332,6 @@ export function createDueDeskMcpServer(userId: string): McpServer {
       }
 
       const admin = createAdminClient();
-      const baseUrl = getAppBaseUrl();
 
       let lookup = admin
         .from("reminders")
@@ -451,7 +446,6 @@ export function createDueDeskMcpServer(userId: string): McpServer {
       }
 
       const admin = createAdminClient();
-      const baseUrl = getAppBaseUrl();
 
       let lookup = admin
         .from("invoices")

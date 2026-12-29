@@ -5,6 +5,7 @@ import {
   sendReminderNow,
 } from "@/app/invoices/actions";
 import { formatDate, REMINDER_STATUS_META } from "@/lib/format";
+import { SubmitButton } from "@/components/submit-button";
 import type { InvoiceStatus, Reminder } from "@/types/database";
 
 interface ReminderCardProps {
@@ -132,19 +133,19 @@ export function ReminderCard({
         {canEdit && (
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="submit"
+              <SubmitButton
+                pendingText="Saving..."
                 name="intent"
                 value="save_and_approve"
                 disabled={!canApprove}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
+                className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
               >
                 {reminder.status === "approved"
                   ? "Save & keep approved"
                   : "Save & approve"}
-              </button>
-              <button
-                type="submit"
+              </SubmitButton>
+              <SubmitButton
+                pendingText="Saving..."
                 name="intent"
                 value="save_draft"
                 className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
@@ -152,7 +153,7 @@ export function ReminderCard({
                 {reminder.status === "approved"
                   ? "Save & revert to draft"
                   : "Save draft"}
-              </button>
+              </SubmitButton>
             </div>
             {reminder.status === "draft" && (
               <span className="text-xs text-slate-500">
@@ -174,12 +175,12 @@ export function ReminderCard({
           <div>
             {canSendNow && (
               <form action={sendNowAction} className="inline-flex items-center gap-2">
-                <button
-                  type="submit"
+                <SubmitButton
+                  pendingText="Sending..."
                   className="rounded-lg border border-blue-300 bg-blue-50 px-3.5 py-1.5 text-xs font-medium text-blue-900 transition hover:bg-blue-100"
                 >
                   Send now via Resend
-                </button>
+                </SubmitButton>
                 <span className="text-[11px] text-slate-500">
                   Sends the saved approved text immediately
                 </span>
@@ -189,22 +190,22 @@ export function ReminderCard({
           <div className="flex items-center gap-4">
             {canCancel && (
               <form action={cancelAction}>
-                <button
-                  type="submit"
+                <SubmitButton
+                  pendingText="Cancelling..."
                   className="text-xs font-medium text-slate-500 transition hover:text-red-700"
                 >
                   Cancel reminder
-                </button>
+                </SubmitButton>
               </form>
             )}
             {canRestore && (
               <form action={restoreAction}>
-                <button
-                  type="submit"
+                <SubmitButton
+                  pendingText="Restoring..."
                   className="text-xs font-medium text-slate-700 underline transition hover:text-slate-900"
                 >
                   Restore as draft
-                </button>
+                </SubmitButton>
               </form>
             )}
           </div>

@@ -15,6 +15,7 @@ import {
   INVOICE_STATUS_META,
 } from "@/lib/format";
 import { CopyButton } from "@/components/copy-button";
+import { SubmitButton } from "@/components/submit-button";
 import { reportPayment, submitPromiseDate } from "@/app/p/[token]/actions";
 import type { InvoiceStatus } from "@/types/database";
 
@@ -276,12 +277,12 @@ export default async function ClientInvoicePage({
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-700"
                 />
               </div>
-              <button
-                type="submit"
+              <SubmitButton
+                pendingText="Recording..."
                 className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-700"
               >
                 I&apos;ve paid
-              </button>
+              </SubmitButton>
             </form>
           </section>
 
@@ -327,12 +328,12 @@ export default async function ClientInvoicePage({
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900"
                 />
               </div>
-              <button
-                type="submit"
+              <SubmitButton
+                pendingText="Saving..."
                 className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 transition hover:bg-slate-50"
               >
                 Save payment date
-              </button>
+              </SubmitButton>
             </form>
           </section>
         </div>

@@ -1,19 +1,13 @@
 import { Resend } from "resend";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatMoney, formatDate } from "@/lib/format";
+import { resolveAppBaseUrl } from "@/lib/app-url";
 import type { InvoiceStatus, ReminderStatus } from "@/types/database";
 
 const DEFAULT_FROM = "DueDesk <onboarding@resend.dev>";
 
 export function isResendConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY?.trim());
-}
-
-function getAppBaseUrl(): string {
-  return (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(
-    /\/$/,
-    ""
-  );
 }
 
 function escapeHtml(value: string): string {
@@ -118,7 +112,7 @@ export type SendReminderResult =
  */
 export async function sendReminderById(
   reminderId: string,
-  options?: { expectedUserId?: string }
+  options?: { expectedUserId?: string; baseUrl?: string }
 ): Promise<SendReminderResult> {
   if (!isResendConfigured()) {
     return {
@@ -289,7 +283,7 @@ export async function sendReminderById(
     .maybeSingle();
 
   const businessName = profile?.business_name?.trim() || "DueDesk";
-  const clientUrl = `${getAppBaseUrl()}/p/${invoice.client_token}`;
+  const clientUrl = `${options?.baseUrl || resolveAppBaseUrl()}/p/${invoice.client_token}`;
   const { text, html } = buildReminderEmailContent({
     body: reminder.body,
     businessName,
