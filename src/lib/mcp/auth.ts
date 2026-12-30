@@ -67,8 +67,8 @@ export async function authenticateMcpRequest(
     return null;
   }
 
-  // Record last use time (non-blocking)
-  void admin
+  // Update last_used_at (await so the lazy PostgREST builder executes before serverless exit)
+  await admin
     .from("mcp_tokens")
     .update({ last_used_at: new Date().toISOString() })
     .eq("id", row.id);
